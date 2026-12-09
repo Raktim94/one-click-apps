@@ -1,0 +1,74 @@
+captainVersion: 5
+services:
+    $$cap_appname:
+        image: ghcr.io/raktim94/nodedr-restaurant-pos-web:$$cap_version
+        environment:
+            BACKEND_URL: http://srv-captain--$$cap_appname-backend:4000
+        depends_on:
+            - $$cap_appname-backend
+        caproverExtra:
+            containerHttpPort: '3000'
+            websocketSupport: 'true'
+
+    $$cap_appname-backend:
+        image: ghcr.io/raktim94/nodedr-restaurant-pos-backend:$$cap_version
+        environment:
+            DATABASE_URL: postgresql://nodedr:$$cap_db_password@srv-captain--$$cap_appname-db:5432/nodedr_restaurant
+            JWT_EXPIRES_IN: 12h
+            PORT: '4000'
+            CORS_ORIGIN: $$cap_public_origin
+            COOKIE_SECURE: '$$cap_cookie_secure'
+            UPLOADS_DIR: /data/uploads
+        volumes:
+            - $$cap_appname-uploads:/data/uploads
+            - $$cap_appname-state:/data/state
+        depends_on:
+            - $$cap_appname-db
+        caproverExtra:
+            notExposeAsWebApp: 'true'
+
+    $$cap_appname-db:
+        image: postgres:16-alpine
+        environment:
+            POSTGRES_USER: nodedr
+            POSTGRES_PASSWORD: $$cap_db_password
+            POSTGRES_DB: nodedr_restaurant
+        volumes:
+            - $$cap_appname-pg:/var/lib/postgresql/data
+        caproverExtra:
+            notExposeAsWebApp: 'true'
+caproverOneClickApp:
+    variables:
+        - id: $$cap_version
+          label: OrderRestro Version
+          defaultValue: '1.49.0'
+          description: Needs 1.48.1 or newer (earlier web images cannot reach the backend on CapRover). Valid tags are at https://github.com/Raktim94/nodedr-restaurant-pos/pkgs/container/nodedr-restaurant-pos-web
+          validRegex: /^[0-9]+\.[0-9]+\.[0-9]+$/
+        - id: $$cap_db_password
+          label: Database password
+          defaultValue: $$cap_gen_random_hex(32)
+          description: Generated for you. Only the backend uses it.
+          validRegex: /^[0-9a-zA-Z]{16,}$/
+        - id: $$cap_public_origin
+          label: Public address
+          defaultValue: https://$$cap_appname.$$cap_root_domain
+          description: The exact address you will open the app at, with no trailing slash. Change it if you attach your own domain.
+          validRegex: /^https?:\/\/[^\s\/]+$/
+        - id: $$cap_cookie_secure
+          label: Served over HTTPS
+          defaultValue: 'true'
+          description: Keep 'true' once HTTPS is enabled for the app. Use 'false' only if you open it over plain http, otherwise nobody can log in.
+          validRegex: /^(true|false)$/
+    instructions:
+        start: |-
+            OrderRestro is a restaurant point of sale with a kitchen display, QR table ordering, reservations and inventory.
+
+            It runs as three services: the web app, the backend API and PostgreSQL. After deploying, enable HTTPS for the web app in its HTTP settings.
+        end: |-
+            OrderRestro has been deployed.
+
+            Open $$cap_appname.$$cap_root_domain/signup to create your restaurant. Sign-up asks for a one-time setup token: find it in the logs of the $$cap_appname-backend app.
+    displayName: OrderRestro
+    isOfficial: false
+    description: Offline-first restaurant POS with kitchen display, QR table ordering, reservations and inventory.
+    documentation: https://github.com/Raktim94/nodedr-restaurant-pos#readme
